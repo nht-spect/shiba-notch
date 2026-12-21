@@ -62,6 +62,16 @@ public enum SessionFocuser {
         }
     }
 
+    /// The bundle id of the app the session's own prompt shows in; nil for tmux in an unknown
+    /// terminal.
+    public static func hostBundleID(for target: FocusTarget) -> String? {
+        switch action(for: target) {
+        case .openURL: FocusApp.claude.bundleID
+        case let .tmux(_, app): app?.bundleID
+        case let .activate(app): app.bundleID
+        }
+    }
+
     // wholeMatch, not an anchored NSRegularExpression: there `$` also matches before a trailing
     // newline, which would let "local_x\n" into the URL.
     static func isValidHostSessionID(_ id: String) -> Bool {

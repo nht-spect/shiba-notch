@@ -7,8 +7,14 @@ import os
 @Observable
 final class AppModel {
     private(set) var approvals: [PendingApproval] = [] {
-        didSet { refreshCollapsedNotch() }
+        didSet {
+            refreshCollapsedNotch()
+            releasedToHost.formIntersection(approvals.map(\.id))
+            releaseQuestionsToFrontmostHost()
+        }
     }
+    private var releasedToHost: Set<UUID> = []
+    private var activationObserver: NSObjectProtocol?
     private(set) var prs: [PullRequest] = [] {
         didSet { if prs != oldValue { refreshCollapsedNotch() } }
     }
@@ -320,6 +326,11 @@ final class AppModel {
         loadConfig()
         loadShelves()
         clearExpiredShelves()
+        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.releaseQuestionsToFrontmostHost() }
+        }
         if !keepAgentFiles { agentFiles.removeAll() }
         let broker = ApprovalBroker()
         let server = HookServer(
@@ -383,6 +394,27 @@ final class AppModel {
                 $0.sessionId == approval.sessionId
             }
             if !stillWaiting { markAnswered(approval) }
+        }
+    }
+
+    /// Hands the request back to the session's own prompt, then brings that app forward.
+    func answerInHost(_ approval: PendingApproval) {
+        decide(id: approval.id, decision: .passthrough)
+        focus(sessionID: approval.sessionId)
+    }
+
+    /// While a question hook waits, Claude Code hides the question, so a question whose session
+    /// app is in front goes back to that app.
+    private func releaseQuestionsToFrontmostHost() {
+        guard let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return }
+        for approval in approvals
+        where approval.toolName == "AskUserQuestion" && !releasedToHost.contains(approval.id) {
+            guard chat.codeChat(owning: approval.sessionId) == nil,
+                let session = sessionsByID[approval.sessionId],
+                SessionFocuser.hostBundleID(for: session.focus) == frontmost
+            else { continue }
+            releasedToHost.insert(approval.id)
+            decide(id: approval.id, decision: .passthrough)
         }
     }
 

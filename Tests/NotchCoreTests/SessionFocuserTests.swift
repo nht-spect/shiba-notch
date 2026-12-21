@@ -6,6 +6,13 @@ import Testing
 @Suite struct SessionFocuserTests {
     private let ghostty = FocusApp(name: "Ghostty", bundleID: "com.mitchellh.ghostty")
 
+    @Test func hostBundleIDNamesTheAppThatShowsThePrompt() {
+        let desktop = FocusTarget(hostSessionId: "local_abc", entrypoint: "claude-desktop")
+        #expect(SessionFocuser.hostBundleID(for: desktop) == FocusApp.claude.bundleID)
+        #expect(SessionFocuser.hostBundleID(for: FocusTarget(termProgram: "ghostty")) == ghostty.bundleID)
+        #expect(SessionFocuser.hostBundleID(for: FocusTarget(tmuxPane: "%3")) == nil)
+    }
+
     @Test func desktopSessionOpensTheContinueURL() throws {
         let id = "local_0259fd01-51f9-40d0-9f78-1067df784ff6"
         let action = SessionFocuser.action(for: FocusTarget(
