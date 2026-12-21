@@ -25,7 +25,8 @@
   `allow` plus `updatedInput` with `answers`. Only a single, single-choice question gets chips;
   any other shape, a timeout, a closed app or an error prints `{}` and Claude Code shows its own
   question. It uses the same `approvalWindowSeconds`. While it waits, the app or terminal does
-  not show the question, so keep that window short.
+  not show the question, so the notch hands it back as soon as the session's app comes to the
+  front, or when **Open in** is clicked, and Claude Code shows its own question at once.
 - After a `{}` from the question hook, Claude Code also sends a `PermissionRequest` for
   `AskUserQuestion`. The app answers that one `{}` at once, so the question is not offered a
   second time as an Allow/Deny banner.
